@@ -5,7 +5,7 @@ I have made only minor correction edits. A FAQ was added. There have been no PRs
 
 ## Reception
 
-**Reddit /r/cpp**: three comments on the announcement thread. All had read the readme then still didn't understand what the Challenge is. One suggested to edit the Challenge for clarity. There's a clear sense of frustration; its disappointing to click into a 'Challenge' only to get lost in verbiage with no clear direction. I responded to comments, trying to bring clarity. Downvotes suggest otherwise ("clear as mud", as a loved uncle used to say, RIP).
+**Reddit /r/cpp**: three comments on the announcement thread. All had read the readme then still didn't understand what the Challenge is. One suggested to edit the Challenge for clarity. There's a clear sense of frustration; disappointment at clicking into a 'Challenge' only to get lost in verbiage with no clear direction. I responded to comments, trying to bring clarity. Downvotes suggest otherwise ("clear as mud", as a loved uncle used to say, RIP).
 
 **Slack cpplang**: Announced on #meta-programming, #reflection and #general channels and opened #type_codec_challenge (2 joined this week). So far all chat is on #meta-programming (1692 members). One responder (see below) read the readme, was unclear, then read the reddit responses, didn't gain much clarity, then helped himself by writing an API - a 'shell' solution with tests leaving the implementation blank, todo.
 
