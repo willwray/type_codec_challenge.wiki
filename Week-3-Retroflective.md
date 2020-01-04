@@ -1,24 +1,156 @@
 ## Status
 
-There was no Week 2 Retroflective, or an end-of-year review, so we're now 3 weeks in and 3 days into 2020.
+We're past the half way point; 3 days into 2020, 3 weeks into the Challenge.  
+It's time to sum up Challenge 0: how to decompose a compound type.
 
-There's no Challenge chat or responses to report on. Let's start by winding back the Retro clock.
+There were no responses to report. Honourable historical mention goes to...  
+Ariel Badichi, Irfan Zaidi, Nicolas Haller and Mitch Besser who contributed  
+solutions to [CPPTM Exercise 2-3](http://www.crystalclearsoftware.com/cgi-bin/boost_wiki/wiki.pl?CPPTM_Answers_-_Exercise_2-3) and [CPPTM Exercise 2-4](http://www.crystalclearsoftware.com/cgi-bin/boost_wiki/wiki.pl?CPPTM_Answers_-_Exercise_2-4) circa 2005-2008    
+and to Marc Glisse who posted a fairly complete type-decomposition solution  
+in early 2011 responding to this challenge set by Scott Meyers:
+
+> Using type traits and/or overloading, I could write the code to generate
+a string representation of a type, but dealing with all the
+possibilities (e.g., function types, member pointer types, pointers to
+pointers to pointers..., const and/or volatile qualifiers, etc.) would
+be, er, time-consuming.  I'm hoping that somebody has already consumed
+that time and shared their work with the world.  Is there some code
+floating around somewhere that takes a type and returns a string
+representation of that type,
+
+[comp.lang.c++ › String representation of a type](http://groups.google.com/group/comp.lang.c++/browse_frm/thread/2b2e5bd757f48719) January 28th 2011
+
+Marc's code is discussed further in the [Retro](#retro) section below.  
+Like the code posted in Week 1, it is based on template pattern matching.
+
+### TMP template partial specialization pattern matching
+
+The template pattern matching approach is satisfyingly simple, to start with:  
+https://godbolt.org/z/tciiuY
+```c++
+template <typename t> auto decompound = Type<t>{};
+template <typename t> using decompound_T = decltype(decompound<t>);
+template <typename t> auto decompound<t&> = LvalueReference<decompound_T<t>>{};
+template <typename t> auto decompound<t&&> = RvalueReference<decompound_T<t>>{};
+template <typename t> auto decompound<t volatile> = Volatile<decompound_T<t>>{};
+template <typename t> auto decompound<t const> = Const<decompound_T<t>>{};
+template <typename t> auto decompound<t const volatile> = Volatile<Const<decompound_T<t>>>{};
+template <typename t> auto decompound<t*> = Pointer<decompound_T<t>>{};
+```
+Here, we only deal with cv-ref-ptr. This requires 6 specialized patterns,  
+1 for pointer, 2 for reference, 3 for cv qualification combinations.  
+For each specialized pattern, the matched type is conveniently stripped of  
+its compound typing and is recursively passed to decompound_T.
+
+Marc extends this TMP approach to array, function and member pointer types.  
+It's easy to start extending by adding patterns, once you know the syntax.  
+There are difficulties though, array matching is ambiguous with CV qualifiers  
+and the number of function patterns - 24 or 48 - is discouraging.
+
+This same approach is more traditionally done via [class partial specialization](https://godbolt.org/z/CwZdNP).  
+Use of c++14's variable templates is more trendy value-based vs type-based TMP.  
+Instead of matching a template arg to template partial specialization parameter,  
+the same effect can be had by matching a function argument to a [set of overloads](https://godbolt.org/z/NQ3Lqt).  
+In c++17 it could also be done with a set of [deduction guides](https://godbolt.org/z/c3p4uu) (CTAD) (but why).  
+
+### TMP + constraints
+
+C++20 concepts brings new flexibility to the TMP pattern matching approach.  
+Instead of using patterns, matching can be constrained by `requires` clauses:  
+https://godbolt.org/z/DNxhMm
+```c++
+template <typename t> requires (std::is_pointer_v<t>) auto decompound<t> = Pointer<decompound_T<std::remove_pointer_t<t>>>{};
+template <typename t> requires (std::is_lvalue_reference_v<t>) auto decompound<t> = LvalueReference<decompound_T<std::remove_reference_t<t>>>{};
+template <typename t> requires (std::is_rvalue_reference_v<t>) auto decompound<t> = RvalueReference<decompound_T<std::remove_reference_t<t>>>{};
+template <typename t> requires (std::is_const_v<t>) auto decompound<t> = Const<decompound_T<std::remove_const_t<t>>>{};
+template <typename t> requires (std::is_volatile_v<t> && ! std::is_const_v<t>) auto decompound<t> = Volatile<decompound_T<std::remove_volatile_t<t>>>{};
+```
+
+Here, the number of CV qualifier cases has been reduced from 3 to 2 by  
+designing the constraints to match const and then volatile in order -  
+this could be further reduced to a single case matching const or volatile  
+with the result type(s) conditional on the CV qualifier(s) present.  
+Similarly, the 2 reference cases could be reduced to a single case.
+
+Despite this potential simplification, in reducing the number of cases,  
+this code lacks the satisfying simplicity of direct pattern matching.  
+In particular, the explicit constraint leaves the matched type with its  
+compound typing intact - it has to be removed before the recursion.
+
+### constexpr-if type switch
+
+C++17's constexpr-if allows conventional looking if-then-else code to test  
+the kind of compound type, but then dispatch to different return types  
+https://wandbox.org/permlink/HSnNzctvcwSmteWj  
+(compare with the [CPPTM Exercise_2-3](http://www.crystalclearsoftware.com/cgi-bin/boost_wiki/wiki.pl?CPPTM_Answers_-_Exercise_2-3) code):
+
+```c++
+template <typename t> constexpr auto decompound();
+
+template <typename t> using decompound_T = decltype(decompound<t>());
+
+template <typename t> constexpr auto decompound()
+{
+    if constexpr (std::is_lvalue_reference_v<t>) return LvalueReference<decompound_T<std::remove_reference_t<t>>>{};
+    else if constexpr (std::is_rvalue_reference_v<t>) return RvalueReference<decompound_T<std::remove_reference_t<t>>>{};
+    else if constexpr (std::is_volatile_v<t>) return Volatile<decompound_T<std::remove_volatile_t<t>>>{};
+    else if constexpr (std::is_const_v<t>) return Const<decompound_T<std::remove_const_t<t>>>{};
+    else if constexpr (std::is_pointer_v<t>) return Pointer<decompound_T<std::remove_pointer_t<t>>>{};
+    else return Type<t>{};
+}
+```
+This is the 'Indiana Jones in a swordfight' solution; the game is changed  
+by bringing a constexpr gun to a meta swordfight.  
+
+Now all cases are explicit in the imperative order of if-then-else clauses.  
+No more declarative pattern-matching. This is logic design as per usual.  
+
+Now, patterns don't work as constexpr conditions. This approach is more  
+reliant on type traits, or suitable requires expressions, for the tests.
+
+### Traits
+
+C++20 is gaining type traits to distinguish arrays of unknown bound from  
+bounded array types. With that, arrays can be handled with std facilities.
+
+Member pointers require some support to extract class type and member type  
+from member pointer types or values. Does anyone know of library solutions?
+
+Function types have no std support beyond `std::is_function`.  
+Libraries such as [Boost.CallableTraits](https://github.com/boostorg/callable_traits) or my own [function_traits](https://github.com/willwray/function_traits) fill the gap.
+
+## Next steps
+
+Complete Challenge 0 to deal with array, member-pointer and function types,  
+and to distinguish class, union and enum types.
+
+The next stage is to serialize 
 
 ## Retro
 
 ### Of typeof and decltype
 
-The Week 1 Retro section referenced a couple of papers circa 2000 on the 'typeof' operator, the precursor to `decltype` and `auto` in C++11. It turns out that Wikipedia's [decltype page](https://en.wikipedia.org/wiki/Decltype) gives a good short history. Following references back we get to:
+The Week 1 Retro section referenced a couple of papers circa 2000 on  
+the 'typeof' operator, a precursor to `decltype` and `auto` in C++11.  
+It turns out that Wikipedia's [decltype page](https://en.wikipedia.org/wiki/Decltype) gives a good short history.  
+Following references back we get to:
 
 Brian Parker. "Poor Man's typeof() Implementation," Comp.std.c++, 10 November 1997.
 
-These early implementations encoded types as integer values via a non-type template parameter. The later versions started to decompose compound types and encode them using bit-wise schema.
+These approaches encoded types as integral non-type template parameter values.  
+They then started to experiment with decomposing compound types and re-encoding  
+the structure using bit-wise coding schemes.
+
+Once decltype arrived the motivation for these experiments mostly dried up.  
+Boost pfr 'magic_get' uses similar code to smuggle a type out of a 'ubiq'   
+detector, see [type_to_id and id_to_type](https://github.com/apolukhin/magic_get/blob/develop/include/boost/pfr/detail/core14_classic.hpp) functions.
+
+After 2011, when type decomposition is discussed it is usually in the context  
+of producing printable type-names.
 
 ### typename!
 
-The Challenge intro opens with a 2014 quote from Scott Meyers, suggesting what I called the _typename!_ problem. In fact, Scott had set a similar challenge in early 2011 in this forum thread [comp.lang.c++ › String representation of a type](http://groups.google.com/group/comp.lang.c++/browse_frm/thread/2b2e5bd757f48719).
-
-Marc Glisse quickly responded with a [solution](http://geometrica.saclay.inria.fr/team/Marc.Glisse/tmp/printtype.cpp) that recursively removes compound typing for cv, reference, pointer, member-pointer and array while concatenating to a string for type-name output. The code is ~150 lines with repetition for (1) registering fundamental types and for (2) template specializations for each of the compound types. It is readable code though it is complicated by the fact that it mixes type decomp with type-name output. 
+Marc Glisse's 2011 [code](http://geometrica.saclay.inria.fr/team/Marc.Glisse/tmp/printtype.cpp) recursively removes compound typing for cv, reference, pointer, member-pointer and array while concatenating to a string for type-name output. The code is ~150 lines with repetition for (1) registering fundamental types and for (2) template specializations for each of the compound types. It is readable code though it is complicated by the fact that it mixes type decomp with type-name output. 
 
 Marc includes a final comment `// FIXME: const char[] is ambiguous!`. Printtype has an ambiguity for const arrays of all types (not just `char`). A rather obvious solution is to add specializations for const array. In the CE link below, I have also removed Marc's variadic Printtype & replaced it with a variadic printtypes_csv() returning comma-separated string. 
 
@@ -27,3 +159,9 @@ https://godbolt.org/z/wZJdXj
 ## Retroflective
 
 It's 2020! According to the Challenge, anything goes now...
+
+I'd expect this direct 'constexpr all the things' approach to be fastest,  
+that is, to have the shortest compile time. Anyone care to do timings?
+
+Perhaps language pattern matching can bring back a declarative type-switch.  
+Perhaps reflection can
