@@ -1,13 +1,13 @@
 ## Status
 
-We're past the half way point; 3 days into 2020, 3 weeks into the Challenge.  
+We're past the half way point; 3 weeks into the Challenge, 3 days into 2020.  
 It's time to sum up Challenge 0: how to decompose a compound type.
 
 There were no responses to report. Honourable historical mention goes to...  
 Ariel Badichi, Irfan Zaidi, Nicolas Haller and Mitch Besser who contributed  
 solutions to [CPPTM Exercise 2-3](http://www.crystalclearsoftware.com/cgi-bin/boost_wiki/wiki.pl?CPPTM_Answers_-_Exercise_2-3) and [CPPTM Exercise 2-4](http://www.crystalclearsoftware.com/cgi-bin/boost_wiki/wiki.pl?CPPTM_Answers_-_Exercise_2-4) circa 2005-2008    
-and to Marc Glisse who posted a fairly complete type-decomposition solution  
-in early 2011 responding to this challenge set by Scott Meyers:
+and to Marc Glisse who posted type-name printing code in early 2011 doing  
+a fairly complete compound-type decomposition in response to this challenge:
 
 > Using type traits and/or overloading, I could write the code to generate
 a string representation of a type, but dealing with all the
@@ -18,7 +18,7 @@ that time and shared their work with the world.  Is there some code
 floating around somewhere that takes a type and returns a string
 representation of that type,
 
-[comp.lang.c++ › String representation of a type](http://groups.google.com/group/comp.lang.c++/browse_frm/thread/2b2e5bd757f48719) January 28th 2011
+Scott Meyers, Jan 28 2011, [comp.lang.c++ › String representation of a type](http://groups.google.com/group/comp.lang.c++/browse_frm/thread/2b2e5bd757f48719)
 
 Marc's code is discussed further in the [Retro](#retro) section below.  
 Like the code posted in Week 1, it is based on template pattern matching.
@@ -47,7 +47,7 @@ It's easy to start extending by adding patterns, once you know the syntax.
 There are difficulties though, array matching is ambiguous with CV qualifiers  
 and the number of function patterns - 24 or 48 - is discouraging.
 
-This same approach is more traditionally done via [class partial specialization](https://godbolt.org/z/CwZdNP).  
+This TMP approach is more traditionally done via [class partial specialization](https://godbolt.org/z/CwZdNP).  
 Use of c++14's variable templates is more trendy value-based vs type-based TMP.  
 Instead of matching a template arg to template partial specialization parameter,  
 the same effect can be had by matching a function argument to a [set of overloads](https://godbolt.org/z/NQ3Lqt).  
@@ -56,7 +56,8 @@ In c++17 it could also be done with a set of [deduction guides](https://godbolt.
 ### TMP + constraints
 
 C++20 concepts brings new flexibility to the TMP pattern matching approach.  
-Instead of using patterns, matching can be constrained by `requires` clauses:  
+Instead of using patterns, matching can be constrained by `requires` clauses  
+(or using concept placeholder parameters but ad-hoc concepts are discouraged):  
 https://godbolt.org/z/DNxhMm
 ```c++
 template <typename t> requires (std::is_pointer_v<t>) auto decompound<t> = Pointer<decompound_T<std::remove_pointer_t<t>>>{};
@@ -74,15 +75,15 @@ Similarly, the 2 reference cases could be reduced to a single case.
 
 Despite this potential simplification, in reducing the number of cases,  
 this code lacks the satisfying simplicity of direct pattern matching.  
-In particular, the explicit constraint leaves the matched type with its  
-compound typing intact - it has to be removed before the recursion.
+In particular, the matched type has its compound typing left intact  
+so it has to be removed prior to recursion, adding to verbosity.
 
 ### constexpr-if type switch
 
-C++17's constexpr-if allows conventional looking if-then-else code to test  
-the kind of compound type, but then dispatch to different return types  
+C++17's constexpr-if allows conventional if-then-else code to test the  
+kind of compound type but then return different types; a 'type switch'  
 https://wandbox.org/permlink/HSnNzctvcwSmteWj  
-(compare with the [CPPTM Exercise_2-3](http://www.crystalclearsoftware.com/cgi-bin/boost_wiki/wiki.pl?CPPTM_Answers_-_Exercise_2-3) code):
+(compare with the [CPPTM Exercise_2-3](http://www.crystalclearsoftware.com/cgi-bin/boost_wiki/wiki.pl?CPPTM_Answers_-_Exercise_2-3) code for uniform return type):
 
 ```c++
 template <typename t> constexpr auto decompound();
