@@ -26,32 +26,31 @@ Like the code posted in Week 1, it is based on template pattern matching.
 ### TMP template partial specialization pattern matching
 
 The template pattern matching approach is satisfyingly simple, to start with:  
-https://godbolt.org/z/tciiuY
+https://godbolt.org/z/kDAN5N
 ```c++
 template <typename t> auto decompound = Type<t>{};
-template <typename t> using decompound_T = decltype(decompound<t>);
-template <typename t> auto decompound<t&> = LvalueReference<decompound_T<t>>{};
-template <typename t> auto decompound<t&&> = RvalueReference<decompound_T<t>>{};
-template <typename t> auto decompound<t volatile> = Volatile<decompound_T<t>>{};
-template <typename t> auto decompound<t const> = Const<decompound_T<t>>{};
-template <typename t> auto decompound<t const volatile> = Volatile<Const<decompound_T<t>>>{};
-template <typename t> auto decompound<t*> = Pointer<decompound_T<t>>{};
+template <typename t> auto decompound<t&> = LvalueReference<decltype(decompound<t>)>{};
+template <typename t> auto decompound<t&&> = RvalueReference<decltype(decompound<t>)>{};
+template <typename t> auto decompound<t volatile> = Volatile<decltype(decompound<t>)>{};
+template <typename t> auto decompound<t const> = Const<decltype(decompound<t>)>{};
+template <typename t> auto decompound<t const volatile> = Volatile<Const<decltype(decompound<t>)>>{};
+template <typename t> auto decompound<t*> = Pointer<decltype(decompound<t>)>{};
 ```
 Here, we only deal with cv-ref-ptr. This requires 6 specialized patterns,  
 1 for pointer, 2 for reference, 3 for cv qualification combinations.  
 For each specialized pattern, the matched type is conveniently stripped of  
-its compound typing and is recursively passed to decompound_T.
+its compound typing and is recursively passed to decompound.
 
 Marc extends this TMP approach to array, function and member pointer types.  
 It's easy to start extending by adding patterns, once you know the syntax.  
 There are difficulties though, array matching is ambiguous with CV qualifiers  
-and the number of function patterns - 24 or 48 - is discouraging.
+and the number of function signature patterns - 24 or 48 - is discouraging.
 
-This TMP approach is more traditionally done via [class partial specialization](https://godbolt.org/z/CwZdNP).  
+This TMP approach is more traditionally done via [class partial specialization](https://godbolt.org/z/MC3NHJ).  
 Use of c++14's variable templates is more trendy value-based vs type-based TMP.  
 Instead of matching a template arg to template partial specialization parameter,  
-the same effect can be had by matching a function argument to a [set of overloads](https://godbolt.org/z/NQ3Lqt).  
-In c++17 it could also be done with a set of [deduction guides](https://godbolt.org/z/c3p4uu) (CTAD) (but why).  
+the same effect can be had by matching a function argument to a [set of overloads](https://godbolt.org/z/QrhqNe).  
+In c++17 it could also be done with a set of [deduction guides](https://godbolt.org/z/24LffJ) (CTAD) (but why).  
 
 ### TMP + constraints
 
