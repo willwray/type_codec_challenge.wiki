@@ -121,10 +121,31 @@ Libraries such as [Boost.CallableTraits](https://github.com/boostorg/callable_tr
 
 ## Next steps
 
-Complete Challenge 0 to deal with array, member-pointer and function types,  
-and to distinguish class, union and enum types.
+1. Complete Challenge 0 'decompound' to deal with:
+    * array, member-pointer and function types  
+    * and distinguish class, union and enum types.
 
-The next stage is to serialize 
+2. Complete Challenge 0 'serialize', e.g. to pass tests such as:  
+(the constexpr code above includes serialization)
+```c++
+    static_assert( serialize<int const> == "c_i");
+    static_assert( serialize<int volatile> == "v_i");
+    static_assert( serialize<int*> == "*_i");
+    static_assert( serialize<int&> == "l_i");
+    static_assert( serialize<int&&> == "r_i");
+    static_assert( serialize<int const volatile*> == "*vc_i");
+```
+
+3. Reflect on Challenge 1: Represent for ease of use 
+
+I showed "6 ways to skin a type". There are more, as well as combos.  
+Can you come up with different methods? Compare. Which is best?  
+Which compiles the fastest?
+
+The serialization method posted above is intrusive in that a constant  
+is defined in each of the type classes for a particular serialization.  
+This doesn't scale well to support multiple serialization formats.  
+Implement a more generic method.
 
 ## Retro
 
@@ -142,26 +163,31 @@ They then started to experiment with decomposing compound types and re-encoding
 the structure using bit-wise coding schemes.
 
 Once decltype arrived the motivation for these experiments mostly dried up.  
-Boost pfr 'magic_get' uses similar code to smuggle a type out of a 'ubiq'   
+Boost pfr 'magic_get' uses similar code to extract a type out of a 'ubiq'   
 detector, see [type_to_id and id_to_type](https://github.com/apolukhin/magic_get/blob/develop/include/boost/pfr/detail/core14_classic.hpp) functions.
 
-After 2011, when type decomposition is discussed it is usually in the context  
+In recent years, when type decomposition is discussed it is usually in the context  
 of producing printable type-names.
 
 ### typename!
 
-Marc Glisse's 2011 [code](http://geometrica.saclay.inria.fr/team/Marc.Glisse/tmp/printtype.cpp) recursively removes compound typing for cv, reference, pointer, member-pointer and array while concatenating to a string for type-name output. The code is ~150 lines with repetition for (1) registering fundamental types and for (2) template specializations for each of the compound types. It is readable code though it is complicated by the fact that it mixes type decomp with type-name output. 
+Marc Glisse's 2011 [code](http://geometrica.saclay.inria.fr/team/Marc.Glisse/tmp/printtype.cpp) recursively removes compound typing for cv, reference, pointer,  
+member-pointer, function and array while concatenating to a type-name string.  
+The code is ~150 lines to register fundamental types and to define template  
+specializations for each of the compound types.
 
-Marc includes a final comment `// FIXME: const char[] is ambiguous!`. Printtype has an ambiguity for const arrays of all types (not just `char`). A rather obvious solution is to add specializations for const array. In the CE link below, I have also removed Marc's variadic Printtype & replaced it with a variadic printtypes_csv() returning comma-separated string. 
+It is readable code but complicated by the fact that it mixes type decomposition  
+with generation of serialized output. 
 
+Marc includes a final comment `// FIXME: const char[] is ambiguous!`.  
+Printtype has an ambiguity for const arrays of all types (not just `char`).  
+A rather obvious solution is to add specializations for const array.
+
+I added const array specializations to Marc's code (and tweaked variadics)
 https://godbolt.org/z/wZJdXj
 
 ## Retroflective
 
-It's 2020! According to the Challenge, anything goes now...
-
-I'd expect this direct 'constexpr all the things' approach to be fastest,  
-that is, to have the shortest compile time. Anyone care to do timings?
-
-Perhaps language pattern matching can bring back a declarative type-switch.  
-Perhaps reflection can
+It's 2020! According to the Challenge it's time to play with reflection.  
+Here's the wiki home page for the Lock3 implementation on a Clang branch.  
+You can play online on this Compiler Explorer branch https://cppx.godbolt.org/
